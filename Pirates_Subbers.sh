@@ -13,7 +13,32 @@ TIMEOUT=60
 
 PRG=${0##*/}
 
-source config.txt
+# --- Config resolution -------------------------------------------------------
+# Preference order puts the config OUTSIDE the git repo first, so real API keys
+# can never be swept up by a `git add -A` in this directory.
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+CONFIG_FILE=""
+for _cfg in "$HOME/.config/pirate-subbers/config.txt" "$SCRIPT_DIR/config.txt"; do
+        if [ -r "$_cfg" ]; then
+                source "$_cfg"
+                CONFIG_FILE="$_cfg"
+                break
+        fi
+done
+
+if [ -z "$CONFIG_FILE" ]; then
+        echo -e "${RED}[-] No config file found. Looked in:${NC}" >&2
+        echo "      $HOME/.config/pirate-subbers/config.txt" >&2
+        echo "      $SCRIPT_DIR/config.txt" >&2
+        exit 1
+fi
+
+# Shout if live-looking keys are sitting in the in-repo config
+if [ "$CONFIG_FILE" == "$SCRIPT_DIR/config.txt" ] && [ -d "$SCRIPT_DIR/.git" ] && \
+   grep -qE '^[[:space:]]*(export[[:space:]]+)?(SHODAN_API_KEY|CHAOS_API_KEY|VIRUSTOTAL_API_KEY|GITHUB_TOKEN|GITLAB_TOKEN|SECURITYTRAILS_API_KEY)=.*[A-Za-z0-9]{16,}' "$CONFIG_FILE" 2>/dev/null; then
+        echo -e "${RED}[!] API keys detected in $CONFIG_FILE${NC}"
+        echo -e "${RED}[!] That file is tracked by git. Move them to ~/.config/pirate-subbers/config.txt${NC}"
+fi
 
 Usage() {
         while read -r line; do
@@ -83,69 +108,69 @@ spinner() {
 }
 
 Subfinder() {
-	[ "$silent" == True ] && subfinder -all -silent -d $domain -pc $SUBFINDER_CONFIG 2>/dev/null | anew pirate-$domain.txt || {
-		[[ ${PARALLEL} == True ]] || { spinner "${BOLD}Subfinder${NC}" &
-			PID="$!"
-		}
-		subfinder -all -silent -d $domain -pc $SUBFINDER_CONFIG 1> tmp-subfinder-$domain 2>/dev/null
-		[[ ${PARALLEL} == True ]] || kill ${PID} 2>/dev/null
-		echo -e "$BOLD[*] Subfinder$NC: $(wc -l < tmp-subfinder-$domain)"
-	}
+        [ "$silent" == True ] && subfinder -all -silent -d $domain -pc $SUBFINDER_CONFIG 2>/dev/null | anew pirate-$domain.txt || {
+                [[ ${PARALLEL} == True ]] || { spinner "${BOLD}Subfinder${NC}" &
+                        PID="$!"
+                }
+                subfinder -all -silent -d $domain -pc $SUBFINDER_CONFIG 1> tmp-subfinder-$domain 2>/dev/null
+                [[ ${PARALLEL} == True ]] || kill ${PID} 2>/dev/null
+                echo -e "$BOLD[*] Subfinder$NC: $(wc -l < tmp-subfinder-$domain 2>/dev/null || echo 0)"
+        }
 }
 
 Amass() {
-	[ "$silent" == True ] && amass enum -passive -norecursive -noalts -d $domain -config $AMASS_CONFIG 2>/dev/null | anew pirate-$domain.txt || {
-		[[ ${PARALLEL} == True ]] || { spinner "${BOLD}Amass${NC}" &
-			PID="$!"
-		}
-		amass enum -passive -norecursive -noalts -d $domain -config $AMASS_CONFIG 1> tmp-amass-$domain 2>/dev/null
-		[[ ${PARALLEL} == True ]] || kill ${PID} 2>/dev/null
-		echo -e "$BOLD[*] Amass$NC: $(wc -l < tmp-amass-$domain)"
-	}
+        [ "$silent" == True ] && amass enum -passive -norecursive -noalts -d $domain -config $AMASS_CONFIG 2>/dev/null | anew pirate-$domain.txt || {
+                [[ ${PARALLEL} == True ]] || { spinner "${BOLD}Amass${NC}" &
+                        PID="$!"
+                }
+                amass enum -passive -norecursive -noalts -d $domain -config $AMASS_CONFIG 1> tmp-amass-$domain 2>/dev/null
+                [[ ${PARALLEL} == True ]] || kill ${PID} 2>/dev/null
+                echo -e "$BOLD[*] Amass$NC: $(wc -l < tmp-amass-$domain 2>/dev/null || echo 0)"
+        }
 }
 
 Assetfinder() {
-	[ "$silent" == True ] && assetfinder --subs-only $domain | anew pirate-$domain.txt || {
-		[[ ${PARALLEL} == True ]] || { spinner "${BOLD}Assetfinder${NC}" &
-			PID="$!"
-		}
-		assetfinder --subs-only $domain > tmp-assetfinder-$domain
-		[[ ${PARALLEL} == True ]] || kill ${PID} 2>/dev/null
-		echo -e "$BOLD[*] Assetfinder$NC: $(wc -l < tmp-assetfinder-$domain)"
-	}
+        [ "$silent" == True ] && assetfinder --subs-only $domain | anew pirate-$domain.txt || {
+                [[ ${PARALLEL} == True ]] || { spinner "${BOLD}Assetfinder${NC}" &
+                        PID="$!"
+                }
+                assetfinder --subs-only $domain > tmp-assetfinder-$domain
+                [[ ${PARALLEL} == True ]] || kill ${PID} 2>/dev/null
+                echo -e "$BOLD[*] Assetfinder$NC: $(wc -l < tmp-assetfinder-$domain 2>/dev/null || echo 0)"
+        }
 }
 
 Chaos() {
-	[ "$silent" == True ] && chaos -silent -key $CHAOS_API_KEY -d $domain | anew pirate-$domain.txt || {
-		[[ ${PARALLEL} == True ]] || { spinner "${BOLD}Chaos${NC}" &
-			PID="$!"
-		}
-		chaos -silent -key $CHAOS_API_KEY -d $domain > tmp-chaos-$domain
-		[[ ${PARALLEL} == True ]] || kill ${PID} 2>/dev/null
-		echo -e "$BOLD[*] Chaos$NC: $(wc -l < tmp-chaos-$domain)"
-	}
+        [ "$silent" == True ] && chaos -silent -key $CHAOS_API_KEY -d $domain | anew pirate-$domain.txt || {
+                [[ ${PARALLEL} == True ]] || { spinner "${BOLD}Chaos${NC}" &
+                        PID="$!"
+                }
+                chaos -silent -key $CHAOS_API_KEY -d $domain > tmp-chaos-$domain
+                [[ ${PARALLEL} == True ]] || kill ${PID} 2>/dev/null
+                echo -e "$BOLD[*] Chaos$NC: $(wc -l < tmp-chaos-$domain 2>/dev/null || echo 0)"
+        }
 }
 
 Findomain() {
-	[ "$silent" == True ] && findomain -t $domain -q 2>/dev/null | anew pirate-$domain.txt || {
-		[[ ${PARALLEL} == True ]] || { spinner "${BOLD}Findomain${NC}" &
-			PID="$!"
-		}
-		findomain -t $domain -q > tmp-findomain-$domain &>/dev/null
-		[[ ${PARALLEL} == True ]] || kill ${PID} 2>/dev/null
-		echo -e "$BOLD[*] Findomain$NC: $(wc -l tmp-findomain-$domain)"
-	}
+        [ "$silent" == True ] && findomain -t $domain -q 2>/dev/null | anew pirate-$domain.txt || {
+                [[ ${PARALLEL} == True ]] || { spinner "${BOLD}Findomain${NC}" &
+                        PID="$!"
+                }
+                findomain -t $domain -q > tmp-findomain-$domain &>/dev/null
+                [[ ${PARALLEL} == True ]] || kill ${PID} 2>/dev/null
+                echo -e "$BOLD[*] Findomain$NC: $(wc -l < tmp-findomain-$domain 2>/dev/null || echo 0)"
+        }
 }
 
 Haktrails() {
-	[ "$silent" == True ] && echo "$domain" | haktrails subdomains 2>/dev/null | anew pirate-$domain.txt || {
-		[[ ${PARALLEL} == True ]] || { spinner "${BOLD}Haktrails${NC}" &
-			PID="$!"
-		}
-		echo "$domain" | haktrails subdomains 1> tmp-haktrails-$domain 2>/dev/null
-		[[ ${PARALLEL} == True ]] || kill ${PID} 2>/dev/null
-		echo -e "$BOLD[*] Haktrails$NC: $(wc -l < tmp-haktrails-$domain 2>/dev/null || echo 0)"
-	}
+        [ "$silent" == True ] && echo "$domain" | haktrails subdomains 2>/dev/null | anew pirate-$domain.txt || {
+                [[ ${PARALLEL} == True ]] || { spinner "${BOLD}Haktrails${NC}" &
+                        PID="$!"
+                }
+                echo "$domain" | haktrails subdomains 1> tmp-haktrails-$domain 2>/dev/null
+                [[ ${PARALLEL} == True ]] || kill ${PID} 2>/dev/null
+                echo -e "$BOLD[*] Haktrails$NC: $(wc -l < tmp-haktrails-$domain 2>/dev/null || echo 0)"
+        }
 }
 
 Gau() {
@@ -166,7 +191,7 @@ Github-subdomains() {
                 }
                 github-subdomains -d $domain -t $GITHUB_TOKEN -raw 1> tmp-github-subdomains-$domain 2>/dev/null
                 [[ ${PARALLEL} == True ]] || kill ${PID} 2>/dev/null
-                echo -e "$BOLD[*] Github-Subdomains$NC: $( wc -l < tmp-github-subdomains-$domain)"
+                echo -e "$BOLD[*] Github-Subdomains$NC: $(wc -l < tmp-github-subdomains-$domain 2>/dev/null || echo 0)"
         }
 }
 
@@ -177,166 +202,190 @@ Gitlab-subdomains() {
                 }
                 gitlab-subdomains -d $domain -t $GITLAB_TOKEN 1> tmp-gitlab-subdomains-$domain 2>/dev/null
                 [[ ${PARALLEL} == True ]] || kill ${PID} 2>/dev/null
-                echo -e "$BOLD[*] Github-Subdomains$NC: $( wc -l < tmp-gitlab-subdomains-$domain)"
+                echo -e "$BOLD[*] Gitlab-Subdomains$NC: $( wc -l < tmp-gitlab-subdomains-$domain 2>/dev/null || echo 0)"
         }
 }
 
 Cero() {
-	[ "$silent" == True ] && cero $domain 2>/dev/null | anew pirate-$domain.txt || {
-		[[ ${PARALLEL} == True ]] || { spinner "${BOLD}Cero${NC}" &
-			PID="$!"
-		}
-		cero $domain 1> tmp-cero-$domain 2>/dev/null
-		[[ ${PARALLEL} == True ]] || kill ${PID} 2>/dev/null
-		echo -e "$BOLD[*] Cero$NC: $( wc -l < tmp-cero-$domain)"
-	}
+        [ "$silent" == True ] && cero $domain 2>/dev/null | anew pirate-$domain.txt || {
+                [[ ${PARALLEL} == True ]] || { spinner "${BOLD}Cero${NC}" &
+                        PID="$!"
+                }
+                cero $domain 1> tmp-cero-$domain 2>/dev/null
+                [[ ${PARALLEL} == True ]] || kill ${PID} 2>/dev/null
+                echo -e "$BOLD[*] Cero$NC: $(wc -l < tmp-cero-$domain 2>/dev/null || echo 0)"
+        }
 }
 
 Shosubgo() {
-	[ -z "$SHODAN_API_KEY" ] && return
-	[ "$silent" == True ] && shosubgo -d $domain -s $SHODAN_API_KEY 2>/dev/null | anew pirate-$domain.txt || {
-		[[ ${PARALLEL} == True ]] || { spinner "${BOLD}Shosubgo${NC}" &
-			PID="$!"
-		}
-		shosubgo -d $domain -s $SHODAN_API_KEY 1> tmp-shosubgo-$domain 2>/dev/null
-		[[ ${PARALLEL} == True ]] || kill ${PID} 2>/dev/null
-		echo -e "$BOLD[*] Shosubgo$NC: $( wc -l < tmp-shosubgo-$domain 2>/dev/null || echo 0)"
-	}
+        [ -z "$SHODAN_API_KEY" ] && return
+        [ "$silent" == True ] && shosubgo -d $domain -s $SHODAN_API_KEY 2>/dev/null | anew pirate-$domain.txt || {
+                [[ ${PARALLEL} == True ]] || { spinner "${BOLD}Shosubgo${NC}" &
+                        PID="$!"
+                }
+                shosubgo -d $domain -s $SHODAN_API_KEY 1> tmp-shosubgo-$domain 2>/dev/null
+                [[ ${PARALLEL} == True ]] || kill ${PID} 2>/dev/null
+                echo -e "$BOLD[*] Shosubgo$NC: $( wc -l < tmp-shosubgo-$domain 2>/dev/null || echo 0)"
+        }
 }
 
 Censys() {
-	[ "$silent" == True ] && censys subdomains $domain | sed 's/^[ \t]*-//; s/-//g' 2>/dev/null | anew pirate-$domain.txt || {
-		[[ ${PARALLEL} == True ]] || { spinner "${BOLD}Censys${NC}" &
-			PID="$!"
-		}
-		censys subdomains $domain | sed 's/^[ \t]*-//; s/-//g' 1> tmp-censys-$domain 2>/dev/null
-		[[ ${PARALLEL} == True ]] || kill ${PID} 2>/dev/null
-		echo -e "$BOLD[*] Censys$NC: $( wc -l < tmp-censys-$domain)"
-	}
+        [ "$silent" == True ] && censys subdomains $domain | sed 's/^[ \t]*-//; s/-//g' 2>/dev/null | anew pirate-$domain.txt || {
+                [[ ${PARALLEL} == True ]] || { spinner "${BOLD}Censys${NC}" &
+                        PID="$!"
+                }
+                censys subdomains $domain | sed 's/^[ \t]*-//; s/-//g' 1> tmp-censys-$domain 2>/dev/null
+                [[ ${PARALLEL} == True ]] || kill ${PID} 2>/dev/null
+                echo -e "$BOLD[*] Censys$NC: $(wc -l < tmp-censys-$domain 2>/dev/null || echo 0)"
+        }
 }
 
 Crtsh() {
-	[ "$silent" == True ] && timeout $TIMEOUT curl -sk "https://crt.sh/?q=%.$domain&output=json" | tr ',' '\n' | awk -F'"' '/name_value/ {gsub(/\*\./, "", $4); gsub(/\\n/,"\n",$4);print $4}' | grep -w "$domain\$" | anew pirate-$domain.txt || {
-		[[ ${PARALLEL} == True ]] || { spinner "${BOLD}Crtsh${NC}" &
-			PID="$!"
-		}
-		timeout $TIMEOUT curl -sk "https://crt.sh/?q=%.$domain&output=json" 2>/dev/null | tr ',' '\n' | awk -F'"' '/name_value/ {gsub(/\*\./, "", $4); gsub(/\\n/,"\n",$4);print $4}' | grep -w "$domain\$" | sort -u > tmp-crt-$domain
-		[[ ${PARALLEL} == True ]] || kill ${PID} 2>/dev/null
-		echo -e "$BOLD[*] Crtsh$NC: $( wc -l < tmp-crt-$domain 2>/dev/null || echo 0)"
-	}
+        [ "$silent" == True ] && timeout $TIMEOUT curl -sk "https://crt.sh/?q=%.$domain&output=json" | tr ',' '\n' | awk -F'"' '/name_value/ {gsub(/\*\./, "", $4); gsub(/\\n/,"\n",$4);print $4}' | grep -w "$domain\$" | anew pirate-$domain.txt || {
+                [[ ${PARALLEL} == True ]] || { spinner "${BOLD}Crtsh${NC}" &
+                        PID="$!"
+                }
+                timeout $TIMEOUT curl -sk "https://crt.sh/?q=%.$domain&output=json" 2>/dev/null | tr ',' '\n' | awk -F'"' '/name_value/ {gsub(/\*\./, "", $4); gsub(/\\n/,"\n",$4);print $4}' | grep -w "$domain\$" | sort -u > tmp-crt-$domain
+                [[ ${PARALLEL} == True ]] || kill ${PID} 2>/dev/null
+                echo -e "$BOLD[*] Crtsh$NC: $( wc -l < tmp-crt-$domain 2>/dev/null || echo 0)"
+        }
 }
 
 JLDC() {
   [ "$silent" == True ] && timeout $TIMEOUT curl -sk "https://jldc.me/anubis/subdomains/$domain" | grep -Po "((http|https):\/\/)?(([\w.-]*)\.([\w]*)\.([A-z]))\w+" | anew pirate-$domain.txt || {
-		[[ ${PARALLEL} == True ]] || { spinner "${BOLD}JLDC${NC}" &
-			PID="$!"
-		}
-		timeout $TIMEOUT curl -sk "https://jldc.me/anubis/subdomains/$domain" | grep -Po "((http|https):\/\/)?(([\w.-]*)\.([\w]*)\.([A-z]))\w+" | sort -u > tmp-jldc-$domain
-		[[ ${PARALLEL} == True ]] || kill ${PID} 2>/dev/null
-		echo -e "$BOLD[*] JLDC$NC: $( wc -l < tmp-jldc-$domain 2>/dev/null || echo 0)"
-	}
+                [[ ${PARALLEL} == True ]] || { spinner "${BOLD}JLDC${NC}" &
+                        PID="$!"
+                }
+                timeout $TIMEOUT curl -sk "https://jldc.me/anubis/subdomains/$domain" | grep -Po "((http|https):\/\/)?(([\w.-]*)\.([\w]*)\.([A-z]))\w+" | sort -u > tmp-jldc-$domain
+                [[ ${PARALLEL} == True ]] || kill ${PID} 2>/dev/null
+                echo -e "$BOLD[*] JLDC$NC: $( wc -l < tmp-jldc-$domain 2>/dev/null || echo 0)"
+        }
+}
+
+AlienvaultFetch() {
+        local page=1 body
+        # The old code hardcoded page=100, which is empty for most domains.
+        while [ "$page" -le 5 ]; do
+                body=$(timeout $TIMEOUT curl -s "https://otx.alienvault.com/api/v1/indicators/domain/$domain/url_list?limit=100&page=$page" 2>/dev/null)
+                echo "$body" | grep -o '"hostname": *"[^"]*' | sed 's/"hostname": "//'
+                echo "$body" | grep -q '"has_next": *true' || break
+                page=$((page + 1))
+        done
 }
 
 Alienvault() {
-  [ "$silent" == True ] && timeout $TIMEOUT curl -s "https://otx.alienvault.com/api/v1/indicators/domain/$domain/url_list?limit=1000&page=100" | grep -o '"hostname": *"[^"]*' | sed 's/"hostname": "//' | anew pirate-$domain.txt || {
-		[[ ${PARALLEL} == True ]] || { spinner "${BOLD}Alienvault${NC}" &
-			PID="$!"
-		}
-		timeout $TIMEOUT curl -s "https://otx.alienvault.com/api/v1/indicators/domain/$domain/url_list?limit=1000&page=100" | grep -o '"hostname": *"[^"]*' | sed 's/"hostname": "//' | sort -u > tmp-alienvault-$domain
-		[[ ${PARALLEL} == True ]] || kill ${PID} 2>/dev/null
-		echo -e "$BOLD[*] Alienvault$NC: $( wc -l < tmp-alienvault-$domain 2>/dev/null || echo 0)"
-	}
+        [ "$silent" == True ] && AlienvaultFetch | anew pirate-$domain.txt || {
+                [[ ${PARALLEL} == True ]] || { spinner "${BOLD}Alienvault${NC}" &
+                        PID="$!"
+                }
+                AlienvaultFetch | sort -u > tmp-alienvault-$domain
+                [[ ${PARALLEL} == True ]] || kill ${PID} 2>/dev/null
+                echo -e "$BOLD[*] Alienvault$NC: $( wc -l < tmp-alienvault-$domain 2>/dev/null || echo 0)"
+        }
 }
 
 Subdomain-center() {
   [ "$silent" == True ] && timeout $TIMEOUT curl "https://api.subdomain.center/?domain=$domain" -s | jq -r '.[]' 2>/dev/null | sort -u | anew pirate-$domain.txt || {
-		[[ ${PARALLEL} == True ]] || { spinner "${BOLD}Subdomain center${NC}" &
-			PID="$!"
-		}
-		timeout $TIMEOUT curl "https://api.subdomain.center/?domain=$domain" -s | jq -r '.[]' 2>/dev/null | sort -u > tmp-subdomaincenter-$domain
-		[[ ${PARALLEL} == True ]] || kill ${PID} 2>/dev/null
-		echo -e "$BOLD[*] Subdomain center$NC: $( wc -l < tmp-subdomaincenter-$domain 2>/dev/null || echo 0)"
-	}
+                [[ ${PARALLEL} == True ]] || { spinner "${BOLD}Subdomain center${NC}" &
+                        PID="$!"
+                }
+                timeout $TIMEOUT curl "https://api.subdomain.center/?domain=$domain" -s | jq -r '.[]' 2>/dev/null | sort -u > tmp-subdomaincenter-$domain
+                [[ ${PARALLEL} == True ]] || kill ${PID} 2>/dev/null
+                echo -e "$BOLD[*] Subdomain center$NC: $( wc -l < tmp-subdomaincenter-$domain 2>/dev/null || echo 0)"
+        }
 }
 
 Certspotter() {
   [ "$silent" == True ] && timeout $TIMEOUT curl -sk "https://api.certspotter.com/v1/issuances?domain=$domain&include_subdomains=true&expand=dns_names" | jq -r '.[].dns_names[]' | anew pirate-$domain.txt || {
-		[[ ${PARALLEL} == True ]] || { spinner "${BOLD}CertSpotter${NC}" &
-			PID="$!"
-		}
-		timeout $TIMEOUT curl -sk "https://api.certspotter.com/v1/issuances?domain=$domain&include_subdomains=true&expand=dns_names" 2>/dev/null | jq -r '.[].dns_names[]' 2>/dev/null | sort -u > tmp-certspotter-$domain
-		[[ ${PARALLEL} == True ]] || kill ${PID} 2>/dev/null
-		echo -e "$BOLD[*] CertSpotter$NC: $( wc -l < tmp-certspotter-$domain 2>/dev/null || echo 0)"
-	}
+                [[ ${PARALLEL} == True ]] || { spinner "${BOLD}CertSpotter${NC}" &
+                        PID="$!"
+                }
+                timeout $TIMEOUT curl -sk "https://api.certspotter.com/v1/issuances?domain=$domain&include_subdomains=true&expand=dns_names" 2>/dev/null | jq -r '.[].dns_names[]' 2>/dev/null | sort -u > tmp-certspotter-$domain
+                [[ ${PARALLEL} == True ]] || kill ${PID} 2>/dev/null
+                echo -e "$BOLD[*] CertSpotter$NC: $( wc -l < tmp-certspotter-$domain 2>/dev/null || echo 0)"
+        }
+}
+
+VirusTotalFetch() {
+        [ -z "$VIRUSTOTAL_API_KEY" ] && return
+        local url="https://www.virustotal.com/api/v3/domains/$domain/subdomains?limit=40"
+        local pages=0 body
+        while [ -n "$url" ] && [ "$url" != "null" ] && [ "$pages" -lt 3 ]; do
+                body=$(timeout $TIMEOUT curl -s -H "x-apikey: $VIRUSTOTAL_API_KEY" "$url" 2>/dev/null)
+                echo "$body" | jq -r '.data[]?.id' 2>/dev/null
+                url=$(echo "$body" | jq -r '.links.next // empty' 2>/dev/null)
+                pages=$((pages + 1))
+        done
 }
 
 VirusTotal() {
-  [ "$silent" == True ] && timeout $TIMEOUT curl -s "https://www.virustotal.com/vtapi/v2/domain/report?apikey=$VIRUSTOTAL_API_KEY&domain=$domain" | jq | egrep -v "http|Alexa domain info" | grep "$domain" | sed 's/[",]//g' | sed 's/^[[:space:]]*//' | anew pirate-$domain.txt || {
-  		[[ ${PARALLEL} == True ]] || { spinner "${BOLD}VirusTotal${NC}" &
-    			PID="$!"
-       		}
-	 	timeout $TIMEOUT curl -s "https://www.virustotal.com/vtapi/v2/domain/report?apikey=$VIRUSTOTAL_API_KEY&domain=$domain" 2>/dev/null | jq 2>/dev/null | egrep -v "http|Alexa domain info" | grep "$domain" | sed 's/[",]//g' | sed 's/^[[:space:]]*//' | sort -u > tmp-virustotal-$domain
-   		[[ ${PARALLEL} == True ]] || kill ${PID} 2>/dev/null
-     		echo -e "$BOLD[*] VirusTotal$NC: $( wc -l < tmp-virustotal-$domain 2>/dev/null || echo 0)"
-       }
+        [ -z "$VIRUSTOTAL_API_KEY" ] && return
+        [ "$silent" == True ] && VirusTotalFetch | anew pirate-$domain.txt || {
+                [[ ${PARALLEL} == True ]] || { spinner "${BOLD}VirusTotal${NC}" &
+                        PID="$!"
+                }
+                VirusTotalFetch | sort -u > tmp-virustotal-$domain
+                [[ ${PARALLEL} == True ]] || kill ${PID} 2>/dev/null
+                echo -e "$BOLD[*] VirusTotal$NC: $( wc -l < tmp-virustotal-$domain 2>/dev/null || echo 0)"
+        }
 }
 
 Puredns() {
   [ "$silent" == True ] && puredns bruteforce $WORDLISTS $domain --resolvers $RESOLVERS -q | anew pirate-$domain.txt || {
-		[[ ${PARALLEL} == True ]] || { spinner "${BOLD}Puredns${NC}" &
-			PID="$!"
-		}
-		puredns bruteforce $WORDLISTS $domain --resolvers $RESOLVERS -q > tmp-puredns-$domain
-		[[ ${PARALLEL} == True ]] || kill ${PID} 2>/dev/null
-		echo -e "$BOLD[*] Puredns$NC: $( wc -l < tmp-puredns-$domain 2>/dev/null || echo 0)"
-	}
+                [[ ${PARALLEL} == True ]] || { spinner "${BOLD}Puredns${NC}" &
+                        PID="$!"
+                }
+                puredns bruteforce $WORDLISTS $domain --resolvers $RESOLVERS -q > tmp-puredns-$domain
+                [[ ${PARALLEL} == True ]] || kill ${PID} 2>/dev/null
+                echo -e "$BOLD[*] Puredns$NC: $( wc -l < tmp-puredns-$domain 2>/dev/null || echo 0)"
+        }
 }
 
 HackerTarget() {
-	[ "$silent" == True ] && timeout $TIMEOUT curl -s "https://api.hackertarget.com/hostsearch/?q=$domain" | cut -d',' -f1 | grep -E "\.$domain$" | anew pirate-$domain.txt || {
-		[[ ${PARALLEL} == True ]] || { spinner "${BOLD}HackerTarget${NC}" &
-			PID="$!"
-		}
-		timeout $TIMEOUT curl -s "https://api.hackertarget.com/hostsearch/?q=$domain" | cut -d',' -f1 | grep -E "\.$domain$" | sort -u > tmp-hackertarget-$domain
-		[[ ${PARALLEL} == True ]] || kill ${PID} 2>/dev/null
-		echo -e "$BOLD[*] HackerTarget$NC: $(wc -l < tmp-hackertarget-$domain 2>/dev/null || echo 0)"
-	}
+        [ "$silent" == True ] && timeout $TIMEOUT curl -s "https://api.hackertarget.com/hostsearch/?q=$domain" | cut -d',' -f1 | grep -E "\.$domain$" | anew pirate-$domain.txt || {
+                [[ ${PARALLEL} == True ]] || { spinner "${BOLD}HackerTarget${NC}" &
+                        PID="$!"
+                }
+                timeout $TIMEOUT curl -s "https://api.hackertarget.com/hostsearch/?q=$domain" | cut -d',' -f1 | grep -E "\.$domain$" | sort -u > tmp-hackertarget-$domain
+                [[ ${PARALLEL} == True ]] || kill ${PID} 2>/dev/null
+                echo -e "$BOLD[*] HackerTarget$NC: $(wc -l < tmp-hackertarget-$domain 2>/dev/null || echo 0)"
+        }
 }
 
 RapidDNS() {
-	[ "$silent" == True ] && timeout $TIMEOUT curl -s "https://rapiddns.io/subdomain/$domain?full=1" | grep -oE "[\.a-zA-Z0-9-]+\.$domain" | anew pirate-$domain.txt || {
-		[[ ${PARALLEL} == True ]] || { spinner "${BOLD}RapidDNS${NC}" &
-			PID="$!"
-		}
-		timeout $TIMEOUT curl -s "https://rapiddns.io/subdomain/$domain?full=1" | grep -oE "[\.a-zA-Z0-9-]+\.$domain" | sort -u > tmp-rapiddns-$domain
-		[[ ${PARALLEL} == True ]] || kill ${PID} 2>/dev/null
-		echo -e "$BOLD[*] RapidDNS$NC: $(wc -l < tmp-rapiddns-$domain 2>/dev/null || echo 0)"
-	}
+        [ "$silent" == True ] && timeout $TIMEOUT curl -s "https://rapiddns.io/subdomain/$domain?full=1" | grep -oE "[\.a-zA-Z0-9-]+\.$domain" | anew pirate-$domain.txt || {
+                [[ ${PARALLEL} == True ]] || { spinner "${BOLD}RapidDNS${NC}" &
+                        PID="$!"
+                }
+                timeout $TIMEOUT curl -s "https://rapiddns.io/subdomain/$domain?full=1" | grep -oE "[\.a-zA-Z0-9-]+\.$domain" | sort -u > tmp-rapiddns-$domain
+                [[ ${PARALLEL} == True ]] || kill ${PID} 2>/dev/null
+                echo -e "$BOLD[*] RapidDNS$NC: $(wc -l < tmp-rapiddns-$domain 2>/dev/null || echo 0)"
+        }
 }
 
 Webarchive() {
-	[ "$silent" == True ] && timeout $TIMEOUT curl -s "http://web.archive.org/cdx/search/cdx?url=*.$domain/*&output=text&fl=original&collapse=urlkey" | sed -e 's_https*://__' -e 's/\/.*//' | grep -E "\.$domain$" | anew pirate-$domain.txt || {
-		[[ ${PARALLEL} == True ]] || { spinner "${BOLD}Web Archive${NC}" &
-			PID="$!"
-		}
-		timeout $TIMEOUT curl -s "http://web.archive.org/cdx/search/cdx?url=*.$domain/*&output=text&fl=original&collapse=urlkey" | sed -e 's_https*://__' -e 's/\/.*//' | grep -E "\.$domain$" | sort -u > tmp-webarchive-$domain
-		[[ ${PARALLEL} == True ]] || kill ${PID} 2>/dev/null
-		echo -e "$BOLD[*] Web Archive$NC: $(wc -l < tmp-webarchive-$domain 2>/dev/null || echo 0)"
-	}
+        [ "$silent" == True ] && timeout $TIMEOUT curl -s "http://web.archive.org/cdx/search/cdx?url=*.$domain/*&output=text&fl=original&collapse=urlkey" | sed -e 's_https*://__' -e 's/\/.*//' | grep -E "\.$domain$" | anew pirate-$domain.txt || {
+                [[ ${PARALLEL} == True ]] || { spinner "${BOLD}Web Archive${NC}" &
+                        PID="$!"
+                }
+                timeout $TIMEOUT curl -s "http://web.archive.org/cdx/search/cdx?url=*.$domain/*&output=text&fl=original&collapse=urlkey" | sed -e 's_https*://__' -e 's/\/.*//' | grep -E "\.$domain$" | sort -u > tmp-webarchive-$domain
+                [[ ${PARALLEL} == True ]] || kill ${PID} 2>/dev/null
+                echo -e "$BOLD[*] Web Archive$NC: $(wc -l < tmp-webarchive-$domain 2>/dev/null || echo 0)"
+        }
 }
 
 Permute() {
-	[ "$silent" == False ] && echo -e "${BOLD}${CYAN}[*] Generating permutations with Alterx...${NC}"
-	# Collect all found so far
-	sort -u tmp-* 2>/dev/null > tmp-pre-permute-$domain
-	[ -s tmp-pre-permute-$domain ] && {
-		cat tmp-pre-permute-$domain | alterx -silent | puredns resolve --resolvers $RESOLVERS -q | anew pirate-$domain.txt > tmp-alterx-$domain
-		[ "$silent" == False ] && echo -e "$BOLD[*] Alterx Permutations$NC: $(wc -l < tmp-alterx-$domain 2>/dev/null || echo 0)"
-	}
+        [ "$silent" == False ] && echo -e "${BOLD}${CYAN}[*] Generating permutations with Alterx...${NC}"
+        # Collect all found so far
+        sort -u tmp-* 2>/dev/null > tmp-pre-permute-$domain
+        [ -s tmp-pre-permute-$domain ] && {
+                cat tmp-pre-permute-$domain | alterx -silent | puredns resolve --resolvers $RESOLVERS -q | anew pirate-$domain.txt > tmp-alterx-$domain
+                [ "$silent" == False ] && echo -e "$BOLD[*] Alterx Permutations$NC: $(wc -l < tmp-alterx-$domain 2>/dev/null || echo 0)"
+        }
 }
 
 Use() {
-        for i in $lu; 
+        for i in $lu;
         do
                 $i
         done
@@ -344,7 +393,7 @@ Use() {
 }
 
 Exclude() {
-        for i in ${list[@]}; 
+        for i in ${list[@]};
         do
                 if [[ " ${le[@]} " =~ " ${i} " ]]; then
                         continue
@@ -355,89 +404,125 @@ Exclude() {
         [[ $out != False ]] && Out $out || Out
 }
 
+Cleanup() {
+        [ "$delete" == True ] || return 0
+        rm -f tmp-* tmp-final-clean 2>/dev/null
+        return 0
+}
+
 Out() {
-        [ "$silent" == False ] && { 
-		[ -n "$1" ] && output="$1" || output="$domain.txt"
-		# Scrub any error messages captured in tmp files
-		sort -u tmp-* | grep -vE "Error|json|unmarshal|config|invalid" > tmp-final-clean
-		result=$(wc -l < tmp-final-clean)
-		cat tmp-final-clean >> $output
-		echo -e $GREEN"[+] The Final subdomains:$NC ${result}"
-		[ $httprobe == True ] && Alive "$output" "$domain"
-		[ $delete == True ] && rm tmp-*	
-	}
+        [ "$silent" == False ] && {
+                [ -n "$1" ] && output="$1" || output="$domain.txt"
+                # Gather every tmp-* result, skipping our own intermediate files
+                local files=()
+                for f in tmp-*; do
+                        [ -e "$f" ] || continue
+                        case "$f" in tmp-final-clean|tmp-pre-permute-*) continue ;; esac
+                        files+=("$f")
+                done
+                # Keep only well-formed hostnames belonging to the target. The old
+                # substring filter (Error|json|unmarshal|config|invalid) silently ate
+                # legitimate hosts such as config.example.com or json.example.com.
+                sort -u "${files[@]}" 2>/dev/null \
+                        | grep -iE '^[A-Za-z0-9_]([A-Za-z0-9_-]*[A-Za-z0-9_])?(\.[A-Za-z0-9_]([A-Za-z0-9_-]*[A-Za-z0-9_])?)+$' \
+                        | grep -iE "(^|\.)${domain}\$" \
+                        > tmp-final-clean
+                result=$(wc -l < tmp-final-clean)
+                # Explicit -o target is truncated once by Main; per-domain files start fresh
+                [ -n "$1" ] && cat tmp-final-clean >> "$output" || cat tmp-final-clean > "$output"
+                echo -e $GREEN"[+] The Final subdomains:$NC ${result}"
+                [ $httprobe == True ] && Alive "$output" "$domain"
+                Cleanup
+        }
 }
 
 Alive() {
         [ "$silent" == False ] && printf "$BOLD[+] HTTP probing... $NC"
-	printf "                        \r"
-	cat $1 | httpx -silent > "alive-$2.txt"
-	[ "$silent" == False ] && echo -e $GREEN"[+] Alive Subdomains:$NC $(wc -l < alive-$2.txt)"
+        printf "                        \r"
+        cat $1 | httpx -silent > "alive-$2.txt"
+        [ "$silent" == False ] && echo -e $GREEN"[+] Alive Subdomains:$NC $(wc -l < alive-$2.txt)"
 }
 
 RunTools() {
-	local tools_to_run=("$@")
-	if [[ ${PARALLEL} == True ]]; then
-		spinner "Enumerating" &
-		PID="$!"
-		export -f Subfinder Amass Assetfinder Chaos Findomain Haktrails Gau Github-subdomains Gitlab-subdomains Shosubgo Censys Crtsh JLDC Alienvault Subdomain-center Certspotter VirusTotal HackerTarget RapidDNS Webarchive Cero Puredns spinner
-		export domain silent BOLD NC TIMEOUT WORDLISTS RESOLVERS GITHUB_TOKEN SHODAN_API_KEY CHAOS_API_KEY VIRUSTOTAL_API_KEY SECURITYTRAILS_API_KEY SUBFINDER_CONFIG AMASS_CONFIG
-		parallel -j18 ::: "${tools_to_run[@]}"
-		kill ${PID}
-	else
-		for tool in "${tools_to_run[@]}"; do
-			$tool
-		done
-	fi
+        local tools_to_run=("$@")
+        local runnable=()
+        # Skip tools whose binary isn't installed instead of failing mid-scan
+        for _t in "${tools_to_run[@]}"; do
+                local _bin="${TOOL_BIN[$_t]}"
+                if [ -n "$_bin" ] && ! command -v "$_bin" >/dev/null 2>&1; then
+                        [ "$silent" == False ] && echo -e "${RED}[!] Skipping $_t - '$_bin' not installed${NC}"
+                        continue
+                fi
+                runnable+=("$_t")
+        done
+        [ ${#runnable[@]} -eq 0 ] && { [ "$silent" == False ] && echo -e "${RED}[!] No usable tools for this mode.${NC}"; return 0; }
+
+        if [[ ${PARALLEL} == True ]]; then
+                spinner "Enumerating" &
+                PID="$!"
+                export -f Subfinder Amass Assetfinder Chaos Findomain Haktrails Gau Github-subdomains Gitlab-subdomains Shosubgo Censys Crtsh JLDC Alienvault Subdomain-center Certspotter VirusTotal VirusTotalFetch AlienvaultFetch HackerTarget RapidDNS Webarchive Cero Puredns spinner
+                export domain silent BOLD NC RED GREEN CYAN UNDERLINE TIMEOUT PARALLEL delete httprobe MODE GITLAB_TOKEN WORDLISTS RESOLVERS GITHUB_TOKEN SHODAN_API_KEY CHAOS_API_KEY VIRUSTOTAL_API_KEY SECURITYTRAILS_API_KEY SUBFINDER_CONFIG AMASS_CONFIG
+                parallel -j18 ::: "${runnable[@]}"
+                kill ${PID} 2>/dev/null
+        else
+                for tool in "${runnable[@]}"; do
+                        $tool
+                done
+        fi
 }
 
 List() {
-	lines=$(wc -l < $hosts)
-	count=1
-	while read domain; do
-		[ "$silent" == False ] && echo -e "\n${UNDERLINE}${BOLD}${CYAN}[+] Domain ($count/$lines):${NC} ${domain}"
-		if [ "$MODE" == "PASSIVE" ]; then
-			RunTools "${passive_list[@]}"
-		elif [ "$MODE" == "ACTIVE" ]; then
-			RunTools "${active_list[@]}"
-		elif [ "$MODE" == "HARD" ]; then
-			RunTools "${passive_list[@]}"
-			RunTools "${active_list[@]}"
-			Permute
-		else
-			RunTools "${list[@]}"
-		fi
-		[[ $out != False ]] && Out $out || Out
-		let count+=1
-	done < $hosts
+        lines=$(wc -l < $hosts)
+        count=1
+        while read domain; do
+                [ "$silent" == False ] && echo -e "\n${UNDERLINE}${BOLD}${CYAN}[+] Domain ($count/$lines):${NC} ${domain}"
+                if [ "$MODE" == "PASSIVE" ]; then
+                        RunTools "${passive_list[@]}"
+                elif [ "$MODE" == "ACTIVE" ]; then
+                        RunTools "${active_list[@]}"
+                elif [ "$MODE" == "HARD" ]; then
+                        RunTools "${passive_list[@]}"
+                        RunTools "${active_list[@]}"
+                        Permute
+                else
+                        RunTools "${list[@]}"
+                fi
+                [[ $out != False ]] && Out $out || Out
+                let count+=1
+        done < $hosts
 }
 
 Main() {
-	[ $domain == False ] && [ $hosts == False ]
-	
-	# Global Self-Configuration (Sequential)
-	[ ! -f ~/.config/haktools/haktrails-config.yml ] && [ -n "$SECURITYTRAILS_API_KEY" ] && {
-		mkdir -p ~/.config/haktools/
-		echo "securitytrails:
-  key: $SECURITYTRAILS_API_KEY" > ~/.config/haktools/haktrails-config.yml
-	}
-	[ ! -f ~/.gau.toml ] && wget -q https://raw.githubusercontent.com/lc/gau/master/.gau.toml -O ~/.gau.toml 2>/dev/null
+        if [ "$domain" == False ] && [ "$hosts" == False ]; then
+                Usage
+        fi
+        # Truncate a user-specified output file once so re-runs don't stack duplicates
+        [ "$out" != False ] && : > "$out"
 
-	[ $domain != False ] && { 
-		if [ "$MODE" == "PASSIVE" ]; then
-			RunTools "${passive_list[@]}"
-		elif [ "$MODE" == "ACTIVE" ]; then
-			RunTools "${active_list[@]}"
-		elif [ "$MODE" == "HARD" ]; then
-			RunTools "${passive_list[@]}"
-			RunTools "${active_list[@]}"
-			Permute
-		else
-			RunTools "${list[@]}"
-		fi
-		[ $out == False ] && Out || Out $out
-	}
-	[ "$hosts" != False ] && List
+        # Global Self-Configuration (Sequential)
+        [ ! -f ~/.config/haktools/haktrails-config.yml ] && [ -n "$SECURITYTRAILS_API_KEY" ] && {
+                mkdir -p ~/.config/haktools/
+                echo "securitytrails:
+  key: $SECURITYTRAILS_API_KEY" > ~/.config/haktools/haktrails-config.yml
+        }
+        [ ! -f ~/.gau.toml ] && wget -q https://raw.githubusercontent.com/lc/gau/master/.gau.toml -O ~/.gau.toml 2>/dev/null
+
+        [ $domain != False ] && {
+                if [ "$MODE" == "PASSIVE" ]; then
+                        RunTools "${passive_list[@]}"
+                elif [ "$MODE" == "ACTIVE" ]; then
+                        RunTools "${active_list[@]}"
+                elif [ "$MODE" == "HARD" ]; then
+                        RunTools "${passive_list[@]}"
+                        RunTools "${active_list[@]}"
+                        Permute
+                else
+                        RunTools "${list[@]}"
+                fi
+                [ $out == False ] && Out || Out $out
+        }
+        [ "$hosts" != False ] && List
+        Cleanup
 }
 
 domain=False
@@ -466,20 +551,21 @@ passive_list=(
         Shosubgo
         Censys
         Crtsh
-        JLDC
+        # JLDC removed from defaults: jldc.me/anubis is defunct and now redirects
+        # to a Cloudflare error page. Function kept for manual use via -u JLDC.
         Alienvault
         Subdomain-center
         Certspotter
-	VirusTotal
-	HackerTarget
-	RapidDNS
-	Webarchive
+        VirusTotal
+        HackerTarget
+        RapidDNS
+        Webarchive
         )
 
 active_list=(
-	Cero
-	Puredns
-	)
+        Cero
+        Puredns
+        )
 
 list=(
         Subfinder
@@ -495,77 +581,104 @@ list=(
         Shosubgo
         Censys
         Crtsh
-        JLDC
+        # JLDC removed from defaults: jldc.me/anubis is defunct and now redirects
+        # to a Cloudflare error page. Function kept for manual use via -u JLDC.
         Alienvault
         Subdomain-center
         Certspotter
-	VirusTotal
-	Puredns
-	HackerTarget
-	RapidDNS
-	Webarchive
+        VirusTotal
+        Puredns
+        HackerTarget
+        RapidDNS
+        Webarchive
         )
 
+# Maps each tool function to the binary it needs, so missing tools are skipped
+declare -A TOOL_BIN=(
+        [Subfinder]=subfinder
+        [Amass]=amass
+        [Assetfinder]=assetfinder
+        [Chaos]=chaos
+        [Findomain]=findomain
+        [Haktrails]=haktrails
+        [Gau]=gau
+        [Github-subdomains]=github-subdomains
+        [Gitlab-subdomains]=gitlab-subdomains
+        [Cero]=cero
+        [Shosubgo]=shosubgo
+        [Censys]=censys
+        [Crtsh]=curl
+        [JLDC]=curl
+        [Alienvault]=curl
+        [Subdomain-center]=curl
+        [Certspotter]=curl
+        [VirusTotal]=curl
+        [HackerTarget]=curl
+        [RapidDNS]=curl
+        [Webarchive]=curl
+        [Puredns]=puredns
+)
+
 while [ -n "$1" ]; do
-	case $1 in
-		-d|--domain)
-			domain=$2
-			shift ;;
-		-l|--list)
-			hosts=$2
-			shift ;;
-		-u|--use)
-			use=$2
-			lu=${use//,/ }
-			for i in $lu; do
-				if [[ ! " ${list[@]} " =~ " ${i} " ]]; then
-					echo -e $RED$UNDERLINE"[-] Unknown Function: $i"$NC
-					Usage
-				fi
-			done
-			shift ;;
-		-e|--exclude)
-			exclude=$2
-			le=${exclude//,/ }
-			for i in $le; do
-				if [[ ! " ${list[@]} " =~ " ${i} " ]]; then
-					echo -e $RED$UNDERLINE"[-] Unknown Function: $i"$NC
-					Usage
-				fi
-			done
-			shift ;;
-		-o|--output)
-			out=$2
-			shift ;;
-		-s|--silent)
-			silent=True ;;
-		-k|--keep)
-			delete=False ;;
-		-hp|--http-probe)
-			httprobe=True ;;
-		-h|--help)
-			Usage;;
-		-p|--parallel)
-			PARALLEL=True ;;
-		-ps|--passive)
-			MODE="PASSIVE" ;;
-		-as|--active)
-			MODE="ACTIVE" ;;
-		-hard)
-			MODE="HARD" ;;
-		-pm|--permute)
-			PERMUTE=True ;;
-		-v|--version)
-			echo -e "${BOLD} Pirate-Subbers $VERSION $NC"
-			exit 0 ;;
+        case $1 in
+                -d|--domain)
+                        domain=$2
+                        shift ;;
+                -l|--list)
+                        hosts=$2
+                        shift ;;
+                -u|--use)
+                        use=$2
+                        lu=${use//,/ }
+                        for i in $lu; do
+                                if [[ ! " ${list[@]} " =~ " ${i} " ]]; then
+                                        echo -e $RED$UNDERLINE"[-] Unknown Function: $i"$NC
+                                        Usage
+                                fi
+                        done
+                        shift ;;
+                -e|--exclude)
+                        exclude=$2
+                        le=${exclude//,/ }
+                        for i in $le; do
+                                if [[ ! " ${list[@]} " =~ " ${i} " ]]; then
+                                        echo -e $RED$UNDERLINE"[-] Unknown Function: $i"$NC
+                                        Usage
+                                fi
+                        done
+                        shift ;;
+                -o|--output)
+                        out=$2
+                        shift ;;
+                -s|--silent)
+                        silent=True ;;
+                -k|--keep)
+                        delete=False ;;
+                -hp|--http-probe)
+                        httprobe=True ;;
+                -h|--help)
+                        Usage;;
+                -p|--parallel)
+                        PARALLEL=True ;;
+                -ps|--passive)
+                        MODE="PASSIVE" ;;
+                -as|--active)
+                        MODE="ACTIVE" ;;
+                -hard)
+                        MODE="HARD" ;;
+                -pm|--permute)
+                        PERMUTE=True ;;
+                -v|--version)
+                        echo -e "${BOLD} Pirate-Subbers $VERSION $NC"
+                        exit 0 ;;
                 -ls|--list-sources)
                         ListSources
                         ;;
-		*)
-			echo "[-] Unknown Option: $1"
-			Usage ;;
-	esac
-	shift
+                *)
+                        echo "[-] Unknown Option: $1"
+                        Usage ;;
+        esac
+        shift
 done
 
 [ "$silent" == False ] && echo -e $CYAN"""
